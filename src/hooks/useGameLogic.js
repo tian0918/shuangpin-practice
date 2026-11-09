@@ -16,11 +16,18 @@ export default function useGameLogic(inputMode = 'shuangpin') {
   const [completedChars, setCompletedChars] = useState(0)
   const [levelQuestions, setLevelQuestions] = useState(0)
   const [lastFeedback, setLastFeedback] = useState(null)
+  const [keyResults, setKeyResults] = useState([])
   const [elapsed, setElapsed] = useState(0)
   const [isFlashing, setIsFlashing] = useState(false)
   const [finished, setFinished] = useState(false)
   const [errorRecords, setErrorRecords] = useState([])
 
+  const [inputSamples, setInputSamples] = useState([])
+  const samplesRef = useRef([])
+  const lastPracticedRef = useRef(null)
+  const nextQuestionTimerRef = useRef(null)
+  const finishedRef = useRef(false)
+  const sessionRef = useRef(0)
   const errorMapRef = useRef({})
   const historyRef = useRef([])
   const timerRef = useRef(null)
@@ -69,7 +76,7 @@ export default function useGameLogic(inputMode = 'shuangpin') {
     const cfg = LEVEL_THRESHOLDS[lvl]
     if (!cfg) return
     if (lqRef.current < cfg.count) return
-    const newAcc = correctRef.current === 0 ? 100
+    const newAcc = keystrokesRef.current === 0 ? 100
       : Math.round((correctRef.current / (correctRef.current + errorRef.current)) * 100)
     if (newAcc < cfg.accuracyReq * 100) return
 
@@ -84,7 +91,7 @@ export default function useGameLogic(inputMode = 'shuangpin') {
     const lvl = levelRef.current
     if (lvl <= 1) return
     if (keystrokesRef.current < 30) return
-    const curAcc = correctRef.current === 0 ? 100
+    const curAcc = keystrokesRef.current === 0 ? 100
       : Math.round((correctRef.current / (correctRef.current + errorRef.current)) * 100)
     if (curAcc >= 30) return
 
@@ -96,20 +103,25 @@ export default function useGameLogic(inputMode = 'shuangpin') {
   }, [])
 
   const nextQuestion = useCallback(async () => {
-    if (isLoadingQuestionRef.current) return
+    if (isLoadingQuestionRef.current || finishedRef.current) return
+    const session = sessionRef.current
     isLoadingQuestionRef.current = true
 
     try {
       if (poemQueueRef.current.length === 0 && Date.now() >= poemRetryAtRef.current) {
         try {
-          poemQueueRef.current = await fetchRandomPoemQuestions()
+          const fetched = await fetchRandomPoemQuestions()
+          if (session !== sessionRef.current || finishedRef.current) return
+          poemQueueRef.current = fetched
           poemRetryAtRef.current = 0
         } catch (error) {
+          if (session !== sessionRef.current || finishedRef.current) return
           console.warn('随机诗词加载失败，暂时使用本地题库。', error)
           poemRetryAtRef.current = Date.now() + 30000
         }
       }
 
+      if (session !== sessionRef.current || finishedRef.current) return
       let picked = poemQueueRef.current.shift()
       if (!picked) {
         const pool = getPool(levelRef.current)
@@ -124,8 +136,9 @@ export default function useGameLogic(inputMode = 'shuangpin') {
       setKeyIndex(0)
       setCharIndex(0)
       setLastFeedback(null)
+      setKeyResults([])
     } finally {
-      isLoadingQuestionRef.current = false
+      if (session === sessionRef.current) isLoadingQuestionRef.current = false
     }
   }, [getPool])
 
@@ -142,6 +155,7 @@ export default function useGameLogic(inputMode = 'shuangpin') {
 
   useEffect(() => () => {
     if (timerRef.current) clearInterval(timerRef.current)
+    clearTimeout(nextQuestionTimerRef.current)
   }, [])
 
   useEffect(() => {
@@ -169,11 +183,12 @@ export default function useGameLogic(inputMode = 'shuangpin') {
 
   const handleKey = useCallback((key) => {
     const q = questionRef.current
-    if (!q || finished) return
+    if (!q || finishedRef.current) return
 
     const expectedKey = q.keys[keyIndexRef.current]
     if (!expectedKey) return
     startTimer()
+    lastPracticedRef.current = q
 
     if (key === expectedKey) {
       correctRef.current += 1
@@ -182,22 +197,6 @@ export default function useGameLogic(inputMode = 'shuangpin') {
       setTotalKeystrokes(keystrokesRef.current)
       setLastFeedback({ status: 'correct', key, keyIndex: keyIndexRef.current })
 
-      if (keyIndexRef.current < q.keys.length - 1) {
-        keyIndexRef.current += 1
-        setKeyIndex(keyIndexRef.current)
-        setCharIndex(computeCharIndex(keyIndexRef.current, q))
-      } else {
-        completedQuestionsRef.current += 1
-        completedCharsRef.current += q.chars.length
-        setCompletedQuestions(completedQuestionsRef.current)
-        setCompletedChars(completedCharsRef.current)
-        lqRef.current += 1
-        setLevelQuestions(lqRef.current)
-        historyRef.current = [...historyRef.current.slice(-7), q]
-        doLevelUp()
-        questionRef.current = null
-        setTimeout(() => nextQuestion(), 200)
-      }
     } else {
       errorRef.current += 1
       setErrorCount(errorRef.current)
@@ -224,18 +223,48 @@ export default function useGameLogic(inputMode = 'shuangpin') {
       setIsFlashing(true)
       setTimeout(() => setIsFlashing(false), 300)
 
-      let charStart = 0
-      for (let i = 0; i < charIndexRef.current && i < q.chars.length; i++) {
-        charStart += q.chars[i].keys.length
-      }
-      keyIndexRef.current = charStart
-      setKeyIndex(charStart)
-      setCharIndex(charIndexRef.current)
       doLevelDown()
+    }
+
+    const currentIndex = keyIndexRef.current
+    setKeyResults(results => {
+      const next = [...results]
+      next[currentIndex] = key === expectedKey ? 'correct' : 'wrong'
+      return next
+    })
+    const charEnd = q.chars.slice(0, charIndexRef.current + 1)
+      .reduce((sum, char) => sum + char.keys.length, 0)
+    if (currentIndex + 1 === charEnd) {
+      completedCharsRef.current += 1
+      setCompletedChars(completedCharsRef.current)
+    }
+    samplesRef.current.push({
+      elapsed: Date.now() - startTimeRef.current,
+      correct: key === expectedKey,
+      completedChars: completedCharsRef.current,
+    })
+    keyIndexRef.current += 1
+    setKeyIndex(keyIndexRef.current)
+    charIndexRef.current = computeCharIndex(keyIndexRef.current, q)
+    setCharIndex(charIndexRef.current)
+
+    if (keyIndexRef.current === q.keys.length) {
+      completedQuestionsRef.current += 1
+      setCompletedQuestions(completedQuestionsRef.current)
+      lqRef.current += 1
+      setLevelQuestions(lqRef.current)
+      historyRef.current = [...historyRef.current.slice(-7), q]
+      doLevelUp()
+      questionRef.current = null
+      nextQuestionTimerRef.current = setTimeout(() => nextQuestion(), 200)
     }
   }, [finished, nextQuestion, doLevelUp, doLevelDown, startTimer])
 
   const finish = useCallback(() => {
+    finishedRef.current = true
+    clearTimeout(nextQuestionTimerRef.current)
+    setInputSamples([...samplesRef.current])
+    if (lastPracticedRef.current) setQuestion(lastPracticedRef.current)
     if (timerRef.current) clearInterval(timerRef.current)
     timerRef.current = null
     setFinished(true)
@@ -243,6 +272,13 @@ export default function useGameLogic(inputMode = 'shuangpin') {
   }, [])
 
   const dismissResult = useCallback(() => {
+    sessionRef.current += 1
+    isLoadingQuestionRef.current = false
+    lastPracticedRef.current = null
+    finishedRef.current = false
+    clearTimeout(nextQuestionTimerRef.current)
+    samplesRef.current = []
+    setInputSamples([])
     if (timerRef.current) clearInterval(timerRef.current)
     timerRef.current = null
     startTimeRef.current = null
@@ -269,6 +305,7 @@ export default function useGameLogic(inputMode = 'shuangpin') {
     setKeyIndex(0)
     setCharIndex(0)
     setLastFeedback(null)
+    setKeyResults([])
     setIsFlashing(false)
     setFinished(false)
     setErrorRecords([])
@@ -277,6 +314,13 @@ export default function useGameLogic(inputMode = 'shuangpin') {
   }, [])
 
   const restart = useCallback(() => {
+    sessionRef.current += 1
+    isLoadingQuestionRef.current = false
+    lastPracticedRef.current = null
+    finishedRef.current = false
+    clearTimeout(nextQuestionTimerRef.current)
+    samplesRef.current = []
+    setInputSamples([])
     if (timerRef.current) clearInterval(timerRef.current)
     timerRef.current = null
     startTimeRef.current = null
@@ -305,6 +349,7 @@ export default function useGameLogic(inputMode = 'shuangpin') {
     setKeyIndex(0)
     setCharIndex(0)
     setLastFeedback(null)
+    setKeyResults([])
     setIsFlashing(false)
     setFinished(false)
     setErrorRecords([])
@@ -331,6 +376,7 @@ export default function useGameLogic(inputMode = 'shuangpin') {
     levelProgress: levelQuestions,
     levelMax: levelConfig?.count ?? 30,
     lastFeedback,
+    keyResults,
     isFlashing,
     handleKey,
     restart,
@@ -338,5 +384,6 @@ export default function useGameLogic(inputMode = 'shuangpin') {
     finish,
     dismissResult,
     errorRecords,
+    inputSamples,
   }
 }

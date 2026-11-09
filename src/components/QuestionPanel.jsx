@@ -14,7 +14,7 @@ function getPoemDisplayLines(question) {
   }))
 }
 
-export default function QuestionPanel({ question, keyIndex, lastFeedback, showKeySequence = true }) {
+export default function QuestionPanel({ question, keyIndex, keyResults = [], showKeySequence = true }) {
   if (!question) {
     return (
       <div className="question-panel question-loading" role="status">
@@ -66,7 +66,7 @@ export default function QuestionPanel({ question, keyIndex, lastFeedback, showKe
           </span>
         )}
         <span className="question-progress">
-          第 {Math.max(1, activeCharIndex + 1)} / {question.chars.length} 字
+          第 {(activeCharIndex < 0 ? question.chars.length : activeCharIndex + 1)} / {question.chars.length} 字
         </span>
       </div>
 
@@ -104,13 +104,9 @@ export default function QuestionPanel({ question, keyIndex, lastFeedback, showKe
         <div className="keys-row">
           {question.keys.map((k, i) => {
             let cls = 'key-chip'
-            if (i < keyIndex) cls += ' done'
+            if (keyResults[i] === 'wrong') cls += ' wrong'
+            else if (i < keyIndex) cls += ' done'
             else if (i === keyIndex) cls += ' active'
-
-            let fb = ''
-            if (lastFeedback && i === lastFeedback.keyIndex) {
-              fb = lastFeedback.status === 'correct' ? ' correct' : ' wrong'
-            }
 
             const ci = question.chars.findIndex((_, idx) => {
               const range = charKeyRanges[idx]
@@ -119,7 +115,7 @@ export default function QuestionPanel({ question, keyIndex, lastFeedback, showKe
             const isLetterKey = /^[a-z]$/i.test(k)
 
             return (
-              <span key={i} className={`${cls}${fb} char-group-${ci}`}>
+              <span key={i} className={`${cls} char-group-${ci}`}>
                 <span className="key-chip-uppercase">{k.toUpperCase()}</span>
                 {isLetterKey && (
                   <span className="key-chip-lowercase">{k.toLowerCase()}</span>

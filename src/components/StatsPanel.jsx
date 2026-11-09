@@ -54,11 +54,13 @@ export default function StatsPanel({
         <div className="level-header">
           <span className="level-badge">{levelLabel}</span>
           <span className="level-label">Lv.{level}</span>
+          {levelMax < Infinity && (
+            <span className="level-bar-text">{levelProgress} / {levelMax}</span>
+          )}
         </div>
         {levelMax < Infinity && (
           <div className="level-bar-container">
             <div className="level-bar" style={{ width: `${levelPct}%` }} />
-            <span className="level-bar-text">{levelProgress}/{levelMax}</span>
           </div>
         )}
       </div>

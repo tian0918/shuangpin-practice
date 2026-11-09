@@ -53,8 +53,8 @@ export default function App() {
   const {
     question, keyIndex, correctCount, errorCount, completedQuestions, completedChars,
     accuracy, speed, elapsed, level, levelLabel,
-    levelProgress, levelMax, lastFeedback, isFlashing,
-    handleKey, restart, finished, finish, dismissResult, errorRecords,
+    levelProgress, levelMax, lastFeedback, keyResults, isFlashing,
+    handleKey, restart, finished, finish, dismissResult, errorRecords, inputSamples,
   } = useGameLogic(settings.inputMode)
 
   const previousInputModeRef = useRef(settings.inputMode)
@@ -107,6 +107,9 @@ export default function App() {
           level={level}
           levelLabel={levelLabel}
           errorRecords={errorRecords}
+          inputSamples={inputSamples}
+          question={question}
+          inputMode={settings.inputMode}
           onRestart={restart}
           onDismiss={dismissResult}
         />
@@ -137,7 +140,7 @@ export default function App() {
             <QuestionPanel
               question={question}
               keyIndex={keyIndex}
-              lastFeedback={lastFeedback}
+              keyResults={keyResults}
               showKeySequence={settings.showKeySequence}
             />
             <StatsPanel
