@@ -1,9 +1,10 @@
-const POEM_API_ORIGIN = 'https://billy-unflowery-eliana.ngrok-free.dev'
+const DEFAULT_POEM_API_ORIGIN = 'https://billy-unflowery-eliana.ngrok-free.dev'
 
-export async function onRequestGet({ request }) {
+export async function onRequestGet({ request, env }) {
   const requestUrl = new URL(request.url)
   const apiPath = requestUrl.pathname.replace(/^\/poem-api\/?/, '')
-  const apiUrl = new URL(`/api/v1/${apiPath}`, POEM_API_ORIGIN)
+  const origin = env?.POEM_API_ORIGIN || DEFAULT_POEM_API_ORIGIN
+  const apiUrl = new URL(`/api/v1/${apiPath}`, origin)
   apiUrl.search = requestUrl.search
 
   return fetch(apiUrl, {

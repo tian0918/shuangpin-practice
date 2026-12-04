@@ -1,0 +1,144 @@
+.app {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+  max-width: 1280px;
+  margin: 0 auto;
+  padding: 0 24px;
+}
+
+/* Header */
+.app-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 16px 0 10px;
+}
+
+.app-brand {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  min-width: 0;
+}
+
+.app-brand-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  background: var(--accent-gradient);
+  color: #fff;
+  box-shadow: 0 6px 16px -4px var(--accent-glow);
+  flex-shrink: 0;
+}
+
+.app-title {
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: var(--text-primary);
+  white-space: nowrap;
+}
+
+.app-subtitle {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--accent);
+  background: var(--bg-accent-soft);
+  border: 1px solid var(--border-accent);
+  padding: 3px 10px;
+  border-radius: 999px;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}
+
+.app-source-badge {
+  font-size: 12px;
+  font-weight: 550;
+  color: var(--text-secondary);
+  background: var(--bg-control);
+  border: 1px solid var(--border-panel);
+  padding: 3px 10px;
+  border-radius: 999px;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+}
+
+.header-right {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.theme-toggle,
+.settings-trigger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 36px;
+  padding: 0 13px;
+  color: var(--text-secondary);
+  background: var(--bg-control);
+  border: 1px solid var(--border-panel);
+  border-radius: 10px;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+  transition: color 0.18s ease, border-color 0.18s ease, background-color 0.18s ease, transform 0.15s ease;
+}
+
+.theme-toggle:hover,
+.settings-trigger:hover,
+.settings-trigger.active {
+  color: var(--accent);
+  border-color: var(--border-accent);
+  background: var(--bg-accent-subtle);
+}
+
+.theme-toggle:active,
+.settings-trigger:active {
+  transform: translateY(1px);
+}
+
+.theme-toggle:focus-visible,
+.settings-trigger:focus-visible,
+.restart-btn:focus-visible,
+.vk-key:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* Main Workspace Layout */
+.app-main {
+  display: flex;
+  flex: 1;
+  gap: 20px;
+  padding: 6px 0 22px;
+}
+
+.center-section {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+
+.top-area {
+  display: flex;
+  gap: 16px;
+  align-items: stretch;
+}
+
+.center-section.keyboard-hidden .top-area {
+  flex: 1;
+  min-height: 0;
+}

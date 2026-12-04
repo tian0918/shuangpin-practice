@@ -1,24 +1,25 @@
-import { FULL_PINYIN_MAP } from '../data/generatedFullPinyin.js'
+import { normalizePinyinSyllable } from './pinyin.js'
 
 export const INPUT_MODES = {
   SHUANGPIN: 'shuangpin',
   FULL_PINYIN: 'fullPinyin',
 }
 
-export function normalizeFullPinyin(value) {
-  return value
-    .toLowerCase()
-    .replaceAll('ü', 'v')
-    .replaceAll('u:', 'v')
-    .replace(/[^a-z]/g, '')
+const VALID_INPUT_MODES = new Set(Object.values(INPUT_MODES))
+
+export function normalizeInputMode(value) {
+  return VALID_INPUT_MODES.has(value) ? value : INPUT_MODES.SHUANGPIN
 }
 
-export function applyInputMode(question, inputMode) {
-  if (!question || inputMode === INPUT_MODES.SHUANGPIN) return question
+export const normalizeFullPinyin = normalizePinyinSyllable
 
-  const generatedPinyin = FULL_PINYIN_MAP[question.content] ?? []
-  const chars = question.chars.map((char, index) => {
-    const fullPinyin = generatedPinyin[index] || normalizeFullPinyin(char.inputPinyin || char.pinyin)
+export function applyInputMode(question, inputMode) {
+  if (!question || normalizeInputMode(inputMode) === INPUT_MODES.SHUANGPIN) {
+    return question
+  }
+
+  const chars = question.chars.map(char => {
+    const fullPinyin = normalizeFullPinyin(char.inputPinyin || char.pinyin)
     return {
       ...char,
       inputPinyin: fullPinyin,

@@ -1,16 +1,18 @@
+function formatElapsed(ms) {
+  const totalSeconds = Math.floor(ms / 1000)
+  const minutes = Math.floor(totalSeconds / 60)
+  const seconds = totalSeconds % 60
+  return `${minutes}:${String(seconds).padStart(2, '0')}`
+}
+
 export default function StatsPanel({
   correctCount, errorCount, completedQuestions, completedChars, accuracy, speed,
   elapsed, level, levelLabel, levelProgress, levelMax,
   onRestart, onFinish,
 }) {
-  const fmtTime = (ms) => {
-    const s = Math.floor(ms / 1000)
-    const m = Math.floor(s / 60)
-    const sec = s % 60
-    return `${m}:${String(sec).padStart(2, '0')}`
-  }
-
-  const levelPct = levelMax === Infinity ? 100 : Math.min(100, Math.round((levelProgress / levelMax) * 100))
+  const levelPct = levelMax === Infinity
+    ? 100
+    : Math.min(100, Math.round((levelProgress / levelMax) * 100))
 
   return (
     <div className="stats-panel">
@@ -38,7 +40,7 @@ export default function StatsPanel({
         </div>
         <div className="stat-item">
           <span className="stat-label">用时</span>
-          <span className="stat-value">{fmtTime(elapsed)}</span>
+          <span className="stat-value">{formatElapsed(elapsed)}</span>
         </div>
         <div className="stat-item">
           <span className="stat-label">按键</span>
@@ -66,10 +68,21 @@ export default function StatsPanel({
       </div>
 
       <div className="stats-actions">
-        <button className="restart-btn" onClick={onFinish}>
+        <button
+          type="button"
+          className="restart-btn"
+          onClick={onFinish}
+        >
           结束本局
         </button>
-        <button className="restart-btn secondary" onClick={onRestart}>
+        <button
+          type="button"
+          className="restart-btn secondary"
+          onClick={event => {
+            onRestart()
+            if (event.detail > 0) event.currentTarget.blur()
+          }}
+        >
           重新开始
         </button>
       </div>

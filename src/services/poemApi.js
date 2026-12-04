@@ -1,4 +1,5 @@
 import { pinyinToKeys } from '../data/xiaoheMapping.js'
+import { normalizePinyinSyllable } from '../utils/pinyin.js'
 
 export const RANDOM_POEM_TYPES = ['五言绝句', '七言绝句', '五言律诗']
 
@@ -7,12 +8,13 @@ RANDOM_POEM_TYPES.forEach(type => randomPoemParams.append('type', type))
 
 export const RANDOM_POEM_API = `/poem-api/poems/random?${randomPoemParams}`
 
-function normalizeSyllable(value) {
-  return String(value ?? '')
-    .toLowerCase()
-    .replaceAll('ü', 'v')
-    .replaceAll('u:', 'v')
-    .replace(/[^a-z]/g, '')
+let pinyinModulePromise = null
+
+function loadPinyin() {
+  if (!pinyinModulePromise) {
+    pinyinModulePromise = import('pinyin').then(mod => mod.pinyin)
+  }
+  return pinyinModulePromise
 }
 
 function getHanText(value) {
@@ -48,24 +50,25 @@ export async function poemToQuestions(poem) {
   const sourceParts = [poem.dynasty?.name, poem.author?.name, poem.title].filter(Boolean)
   const sourceLabel = sourceParts.join(' · ')
   const typeLabel = poem.type?.name || poem.type?.category || '诗词'
-  const { pinyin } = await import('pinyin')
+  const pinyin = await loadPinyin()
 
   return lines.map(({ content, displayLines }, lineIndex) => {
+    const codePoints = [...content]
     const inputSyllables = pinyin(content, { style: 'normal', segment: true })
-      .map(result => normalizeSyllable(result[0]))
+      .map(result => normalizePinyinSyllable(result[0]))
     const displaySyllables = pinyin(content, { style: 'tone', segment: true })
       .map(result => String(result[0] ?? ''))
 
     if (
-      inputSyllables.length !== [...content].length ||
-      displaySyllables.length !== [...content].length ||
+      inputSyllables.length !== codePoints.length ||
+      displaySyllables.length !== codePoints.length ||
       inputSyllables.some(value => !value) ||
       displaySyllables.some(value => !value)
     ) {
       throw new Error(`无法生成诗句拼音：${content}`)
     }
 
-    const chars = [...content].map((char, index) => {
+    const chars = codePoints.map((char, index) => {
       const inputPinyin = inputSyllables[index]
       const keys = pinyinToKeys(inputPinyin)
       if (!keys?.length || keys.some(key => !/^[a-z]$/.test(key))) {
@@ -91,9 +94,11 @@ export async function poemToQuestions(poem) {
   })
 }
 
-export async function fetchRandomPoemQuestions() {
+export async function fetchRandomPoemQuestions({ signal } = {}) {
   const controller = new AbortController()
   const timeout = setTimeout(() => controller.abort(), 10000)
+  const onExternalAbort = () => controller.abort()
+  signal?.addEventListener('abort', onExternalAbort, { once: true })
 
   try {
     const response = await fetch(RANDOM_POEM_API, {
@@ -106,5 +111,6 @@ export async function fetchRandomPoemQuestions() {
     return await poemToQuestions(await response.json())
   } finally {
     clearTimeout(timeout)
+    signal?.removeEventListener('abort', onExternalAbort)
   }
 }

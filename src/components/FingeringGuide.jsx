@@ -49,7 +49,14 @@ export default function FingeringGuide({ activeKey, animationKey = '' }) {
       <div className="finger-guide__status">
         <span className="finger-guide__eyebrow" aria-hidden="true">指法提示</span>
         <strong aria-hidden="true">{fingering?.label || '双手归位'}</strong>
-        <span aria-hidden="true">{fingering ? `按 ${fingering.displayKey}` : '等待目标键'}</span>
+        <span className="finger-guide__key-row" aria-hidden="true">
+          {fingering ? (
+            <>
+              <span>按</span>
+              <kbd className="finger-guide__key-badge">{fingering.displayKey}</kbd>
+            </>
+          ) : '等待目标键'}
+        </span>
         <span className="sr-only" role="status" aria-live="polite" aria-atomic="true">
           {announcement}
         </span>

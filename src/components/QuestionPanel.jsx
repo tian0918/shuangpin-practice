@@ -1,47 +1,36 @@
-const HAN_CHARACTER = /\p{Script=Han}/u
+import { CONTENT_SOURCES } from '../utils/contentSource'
+import { getPoemDisplayLines, getQuestionLayout } from '../utils/questionLayout'
 
-function getPoemDisplayLines(question) {
-  if (!question.displayLines?.length) return null
+const LETTER_KEY = /^[a-z]$/i
 
-  let charIndex = 0
-  return question.displayLines.map(line => [...line].map(symbol => {
-    if (HAN_CHARACTER.test(symbol)) {
-      const unit = { type: 'char', char: question.chars[charIndex], charIndex }
-      charIndex += 1
-      return unit
-    }
-    return { type: 'punctuation', symbol }
-  }))
-}
-
-export default function QuestionPanel({ question, keyIndex, keyResults = [], showKeySequence = true }) {
+export default function QuestionPanel({
+  question,
+  keyIndex,
+  keyResults = [],
+  showKeySequence = true,
+  contentSource = CONTENT_SOURCES.POEM_API,
+  sourceFallback = false,
+}) {
   if (!question) {
     return (
       <div className="question-panel question-loading" role="status">
         <span className="question-loading-dot" aria-hidden="true" />
-        <span>正在加载随机诗词…</span>
+        <span>
+          {contentSource === CONTENT_SOURCES.LOCAL_RANDOM
+            ? '正在生成本地题目…'
+            : '正在加载随机诗词…'}
+        </span>
       </div>
     )
   }
 
-  const isMulti = question.chars && question.chars.length > 1
-  const activeCharIndex = question.chars.findIndex((_, index) => {
-    const previousKeys = question.chars
-      .slice(0, index)
-      .reduce((total, char) => total + char.keys.length, 0)
-    return keyIndex >= previousKeys && keyIndex < previousKeys + question.chars[index].keys.length
-  })
-
-  let keyStart = 0
-  const charKeyRanges = question.chars.map(ch => {
-    const start = keyStart
-    keyStart += ch.keys.length
-    return { start, end: keyStart - 1 }
-  })
-
+  const { charRanges, keyToCharIndex, totalKeys, totalChars } = getQuestionLayout(question)
+  const isMulti = totalChars > 1
+  const activeCharIndex = keyIndex < keyToCharIndex.length ? keyToCharIndex[keyIndex] : -1
   const poemDisplayLines = getPoemDisplayLines(question)
+
   const renderSyllable = (ch, ci, key = ci) => {
-    const range = charKeyRanges[ci]
+    const range = charRanges[ci]
     const isActive = keyIndex >= range.start && keyIndex <= range.end
     const isDone = keyIndex > range.end
     let cls = 'syllable-unit'
@@ -55,10 +44,21 @@ export default function QuestionPanel({ question, keyIndex, keyResults = [], sho
     )
   }
 
+  const progressPct = Math.min(100, Math.round((keyIndex / (totalKeys || 1)) * 100))
+
   return (
     <div className="question-panel">
+      <div className="question-progress-track" aria-hidden="true">
+        <div className="question-progress-fill" style={{ width: `${progressPct}%` }} />
+      </div>
+
       <div className="question-header">
         <span className="type-badge">{question.typeLabel}</span>
+        {sourceFallback && (
+          <span className="source-fallback-badge" title="诗词接口请求失败，已自动使用本地题库">
+            离线降级
+          </span>
+        )}
         {question.sourceLabel && (
           <span className="question-source" title={question.sourceLabel}>
             {question.sourceLabel}
@@ -66,7 +66,7 @@ export default function QuestionPanel({ question, keyIndex, keyResults = [], sho
           </span>
         )}
         <span className="question-progress">
-          第 {(activeCharIndex < 0 ? question.chars.length : activeCharIndex + 1)} / {question.chars.length} 字
+          第 {activeCharIndex < 0 ? totalChars : activeCharIndex + 1} / {totalChars} 字
         </span>
       </div>
 
@@ -99,32 +99,33 @@ export default function QuestionPanel({ question, keyIndex, keyResults = [], sho
         )}
       </div>
 
-      {showKeySequence && <div className="key-sequence">
-        <span className="key-sequence-label">按键序列</span>
-        <div className="keys-row">
-          {question.keys.map((k, i) => {
-            let cls = 'key-chip'
-            if (keyResults[i] === 'wrong') cls += ' wrong'
-            else if (i < keyIndex) cls += ' done'
-            else if (i === keyIndex) cls += ' active'
+      {showKeySequence && (
+        <div className="key-sequence">
+          <span className="key-sequence-label">按键序列</span>
+          <div className="keys-row">
+            {question.keys.map((k, i) => {
+              let cls = 'key-chip'
+              if (keyResults[i] === 'wrong') cls += ' wrong'
+              else if (i < keyIndex) cls += ' done'
+              else if (i === keyIndex) cls += ' active'
 
-            const ci = question.chars.findIndex((_, idx) => {
-              const range = charKeyRanges[idx]
-              return i >= range.start && i <= range.end
-            })
-            const isLetterKey = /^[a-z]$/i.test(k)
+              const ci = keyToCharIndex[i] ?? 0
+              if (ci > 0 && charRanges[ci]?.start === i) {
+                cls += ' char-group-start'
+              }
 
-            return (
-              <span key={i} className={`${cls} char-group-${ci}`}>
-                <span className="key-chip-uppercase">{k.toUpperCase()}</span>
-                {isLetterKey && (
-                  <span className="key-chip-lowercase">{k.toLowerCase()}</span>
-                )}
-              </span>
-            )
-          })}
+              return (
+                <span key={i} className={cls}>
+                  <span className="key-chip-uppercase">{k.toUpperCase()}</span>
+                  {LETTER_KEY.test(k) && (
+                    <span className="key-chip-lowercase">{k.toLowerCase()}</span>
+                  )}
+                </span>
+              )
+            })}
+          </div>
         </div>
-      </div>}
+      )}
     </div>
   )
 }

@@ -1,3 +1,5 @@
+import { normalizePinyinSyllable } from '../utils/pinyin.js'
+
 export const INITIAL_MAP = {
   b: 'b', p: 'p', m: 'm', f: 'f',
   d: 'd', t: 't', n: 'n', l: 'l',
@@ -21,80 +23,67 @@ export const FINAL_MAP = {
   in: 'b', iao: 'n', ian: 'm',
 }
 
-export function pinyinToKeys(pinyin) {
-  const specialFinals = ['iu', 'ei', 'uan', 'ue', 've', 'un', 'vn', 'ie',
-    'iong', 'ong', 'ai', 'en', 'eng', 'ang', 'an',
-    'ing', 'uai', 'iang', 'uang', 'ou', 'ia', 'ua', 'ao',
-    'ui', 'in', 'iao', 'ian', 'uo', 've']
+const INITIALS = [
+  'zh', 'ch', 'sh',
+  'b', 'p', 'm', 'f',
+  'd', 't', 'n', 'l',
+  'g', 'k', 'h', 'j', 'q', 'x',
+  'r', 'z', 'c', 's', 'y', 'w',
+]
 
-  if (pinyin === 'a') return ['a', 'a']
-  if (pinyin === 'o') return ['o', 'o']
-  if (pinyin === 'e') return ['e', 'e']
+const ZERO_INITIAL_SINGLES = new Set(['a', 'o', 'e'])
+const ZERO_INITIAL_PAIRS = new Set(['ai', 'an', 'ao', 'ei', 'en', 'er', 'ou'])
+const ZERO_INITIAL_TRIPLES = new Set(['ang', 'eng'])
+const VOWELS = 'aeiouv'
 
-  if (pinyin === 'er') return ['e', 'r']
+export function parsePinyin(rawPinyin) {
+  const pinyin = normalizePinyinSyllable(rawPinyin)
+  if (!pinyin) return { initial: '', final: '' }
 
-  const zeroInitialSingle = ['a', 'o', 'e']
-  if (zeroInitialSingle.includes(pinyin)) return [pinyin, pinyin]
-
-  const zeroInitialPairs = ['ai', 'an', 'ao', 'en', 'ei', 'ou']
-  if (zeroInitialPairs.includes(pinyin)) {
-    return [pinyin[0], pinyin[1]]
+  if (
+    ZERO_INITIAL_SINGLES.has(pinyin) ||
+    ZERO_INITIAL_PAIRS.has(pinyin) ||
+    ZERO_INITIAL_TRIPLES.has(pinyin)
+  ) {
+    return { initial: '', final: pinyin }
   }
 
-  const zeroInitialTriples = ['ang', 'eng']
-  if (zeroInitialTriples.includes(pinyin)) {
-    return [pinyin[0], FINAL_MAP[pinyin]]
-  }
-
-  const initialConsonants = ['zh', 'ch', 'sh', 'b', 'p', 'm', 'f', 'd', 't', 'n', 'l',
-    'g', 'k', 'h', 'j', 'q', 'x', 'r', 'z', 'c', 's', 'y', 'w']
-
-  let initial = ''
-  let rest = pinyin
-
-  if (pinyin.startsWith('zh')) { initial = 'zh'; rest = pinyin.slice(2) }
-  else if (pinyin.startsWith('ch')) { initial = 'ch'; rest = pinyin.slice(2) }
-  else if (pinyin.startsWith('sh')) { initial = 'sh'; rest = pinyin.slice(2) }
-  else {
-    for (const c of initialConsonants) {
-      if (c.length === 1 && pinyin.startsWith(c) && !['zh', 'ch', 'sh'].includes(c)) {
-        const next = pinyin[c.length]
-        if (next && 'aeiouv'.includes(next)) {
-          initial = c
-          rest = pinyin.slice(c.length)
-          break
-        }
+  for (const init of INITIALS) {
+    if (pinyin.startsWith(init)) {
+      const rest = pinyin.slice(init.length)
+      if (rest.length > 0 && VOWELS.includes(rest[0])) {
+        return { initial: init, final: rest }
       }
     }
   }
 
-  if (!initial) return null
-
-  const initialKey = INITIAL_MAP[initial]
-  const finalKey = FINAL_MAP[rest]
-
-  if (!initialKey || !finalKey) {
-    const restStr = String(rest)
-    if (FINAL_MAP[restStr]) {
-      return [initialKey || initial, FINAL_MAP[restStr]]
-    }
-    const fallback = restStr.length > 0 ? restStr[0] : '?'
-    return [initialKey || initial, fallback]
-  }
-
-  return [initialKey, finalKey]
+  return { initial: '', final: pinyin }
 }
 
-export function parsePinyin(pinyin) {
-  const initials = ['zh', 'ch', 'sh', 'b', 'p', 'm', 'f', 'd', 't', 'n', 'l',
-    'g', 'k', 'h', 'j', 'q', 'x', 'r', 'z', 'c', 's', 'y', 'w']
-  for (const init of initials) {
-    if (pinyin.startsWith(init)) {
-      const rest = pinyin.slice(init.length)
-      if (rest.length > 0) return { initial: init, final: rest }
-    }
+export function pinyinToKeys(rawPinyin) {
+  const pinyin = normalizePinyinSyllable(rawPinyin)
+  if (!pinyin) return null
+
+  if (ZERO_INITIAL_SINGLES.has(pinyin)) {
+    return [pinyin, pinyin]
   }
-  return { initial: '', final: pinyin }
+
+  if (ZERO_INITIAL_PAIRS.has(pinyin)) {
+    return [pinyin[0], pinyin[1]]
+  }
+
+  if (ZERO_INITIAL_TRIPLES.has(pinyin)) {
+    return [pinyin[0], FINAL_MAP[pinyin]]
+  }
+
+  const { initial, final } = parsePinyin(pinyin)
+  if (!initial || !final) return null
+
+  const initialKey = INITIAL_MAP[initial]
+  const finalKey = FINAL_MAP[final]
+  if (!initialKey || !finalKey) return null
+
+  return [initialKey, finalKey]
 }
 
 export const KEYBOARD_ROWS = [
